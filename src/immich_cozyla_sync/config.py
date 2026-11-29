@@ -56,6 +56,8 @@ class Config:
     max_bytes: int = 740_000
     jpeg_quality: int = 90
     pause_alert_hours: float = 4.0
+    pause_quiet_hours: str = ""  # "" = use the frame's own sleep schedule, "none" = alert at any hour, or "21:00-06:00"
+    frame_timezone: str = ""  # "" = read it from the frame; IANA name such as "America/New_York"
     offline_alert_hours: float = 24.0
     count_drop_alert: int = 5
     # Alerts (all optional; both channels can be used together)
@@ -100,6 +102,8 @@ class Config:
             max_bytes=num("SYNC_MAX_BYTES", defaults.max_bytes, int),
             jpeg_quality=num("SYNC_JPEG_QUALITY", defaults.jpeg_quality, int),
             pause_alert_hours=num("PAUSE_ALERT_HOURS", defaults.pause_alert_hours, float),
+            pause_quiet_hours=s("PAUSE_QUIET_HOURS"),
+            frame_timezone=s("FRAME_TIMEZONE"),
             offline_alert_hours=num("OFFLINE_ALERT_HOURS", defaults.offline_alert_hours, float),
             count_drop_alert=num("COUNT_DROP_ALERT", defaults.count_drop_alert, int),
             alert_webhook_url=s("ALERT_WEBHOOK_URL"),

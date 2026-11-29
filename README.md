@@ -16,6 +16,7 @@ Add a photo to the album, and a scheduled run resizes it for the frame and uploa
 - **Prepares images** for the frame: longest edge 1920 px, JPEG, EXIF kept, orientation applied, and capped in size
   (the upload API rejects request bodies over about 1 MiB). HEIC is converted. Videos are skipped.
 - **Isolates failures**: one corrupt photo does not stop the rest.
+- **Ignores the frame's nightly sleep** when judging a pause (the frame reports "paused" while asleep).
 - **Alerts** through generic hooks (a JSON webhook and/or a command of your choice) on: run failures, photos that
   failed to sync, the frame losing photos, the frame being offline for too long, and the slideshow being stuck paused.
 - **Detects, but cannot fix**, a paused slideshow or an offline frame. See [docs/limitations.md](docs/limitations.md)
@@ -64,6 +65,8 @@ Environment variables (or an `--env-file`; real environment variables win).
 | `SYNC_MAX_BYTES` | 740000 | Maximum bytes per uploaded JPEG |
 | `SYNC_JPEG_QUALITY` | 90 | Starting JPEG quality (steps down to fit `SYNC_MAX_BYTES`) |
 | `PAUSE_ALERT_HOURS` | 4 | Alert when the slideshow has been paused this long |
+| `PAUSE_QUIET_HOURS` | frame's own schedule | Hours when a paused state is expected (the frame sleeps). Empty = read the frame's sleep schedule; `none` = alert at any hour; or `21:00-06:00` |
+| `FRAME_TIMEZONE` | read from the frame | IANA timezone for the sleep window, e.g. `America/New_York` |
 | `OFFLINE_ALERT_HOURS` | 24 | Alert when the frame has been offline this long |
 | `COUNT_DROP_ALERT` | 5 | Alert if the frame's photo count drops by more than this between runs |
 | `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_TEMPLATE` | | Generic JSON webhook, see [docs/alerting.md](docs/alerting.md) |
