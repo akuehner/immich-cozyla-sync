@@ -62,6 +62,27 @@ class CozylaClient:
     def devices(self) -> list[dict]:
         return self._ok("/gift-server/webClient/deviceList")["result"]
 
+    def sleep_schedule(self, device_uid: str) -> dict:
+        """The frame's configured sleep schedule: {"enabled": bool, "window": "21:0-06:00", "timezone": "America/..."}.
+
+        Missing pieces come back as None/empty rather than raising: the schedule only refines alerting.
+        """
+        out: dict = {"enabled": None, "window": "", "timezone": ""}
+        try:
+            res = self._ok("/device/channel/settings/deviceSettingsConfigQuery", {"deviceUid": device_uid})["result"]
+            sleep = json.loads(res.get("sleepMode") or "{}")
+            out["enabled"] = sleep.get("sleep_mode")
+            out["window"] = sleep.get("sleep_mode_time") or ""
+        except (CozylaError, ValueError, KeyError, TypeError, requests.RequestException):
+            pass
+        try:
+            res = self._ok("/device/channel/settings/info", {"deviceUid": device_uid})["result"]
+            content = json.loads(res.get("channelSettingsContent") or "{}")
+            out["timezone"] = (content.get("deviceConfigure") or {}).get("deviceTimeZone") or ""
+        except (CozylaError, ValueError, KeyError, TypeError, requests.RequestException):
+            pass
+        return out
+
     def channels(self, device_uid: str) -> list[dict]:
         res = self._ok("/gift-server/webClient/deviceChannelList", {"deviceUid": device_uid})["result"]
         return [c for c in res if c.get("channelType") not in HIDDEN_CHANNEL_TYPES]

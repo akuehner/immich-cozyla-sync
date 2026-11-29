@@ -89,8 +89,9 @@ These are directions, not promises. Each lists what it would need and what could
 
 ## 5. Not tested
 
-- Whether the frame's scheduled sleep and wake window clears a stuck pause on wake. (It might; a cheap observation:
-  pause the frame before its sleep time and see whether it is playing in the morning.)
+- Whether the frame's scheduled sleep and wake window clears a *touch*-pause. Observed: the frame reports play again at the
+  end of every sleep window, so it very likely does. A cheap check: touch-pause the frame in the evening and see whether it is
+  playing the next morning. If so, a stuck pause costs at most one day.
 - Other firmware builds and other frame models.
 - What `device/event/doSync` does (it requires an `eventUid` we did not find a source for).
 

@@ -7,6 +7,7 @@ from typing import Callable
 
 from . import alerts as A
 from . import iot
+from .schedule import SleepWindow, build_window
 
 MONITOR = "monitor.json"
 PAUSED_VALUES = ("pause", "pasue")  # the firmware reports the misspelling "pasue"
@@ -17,6 +18,42 @@ class MonitorResult:
     status: str  # "ok" | "unknown"
     connect_status: str | None = None
     current_show: str | None = None
+
+
+def resolve_sleep_window(cfg, cozyla, device_uid: str, doc: dict) -> tuple[SleepWindow | None, str]:
+    """Where the frame sleeps. Order: PAUSE_QUIET_HOURS (explicit) > the frame's cloud settings > the shadow."""
+    quiet = cfg.pause_quiet_hours.strip()
+    if quiet.lower() in ("none", "off"):
+        return None, "sleep-window discount disabled (PAUSE_QUIET_HOURS=none)"
+    sched = {}
+    reader = getattr(cozyla, "sleep_schedule", None)
+    if reader is not None:
+        try:
+            sched = reader(device_uid) or {}
+        except Exception:  # noqa: BLE001 - the schedule only refines alerts; never fail the monitor over it
+            sched = {}
+    if quiet:
+        window_text = quiet
+    elif sched.get("enabled") is False:
+        return None, "frame sleep mode is off"
+    else:
+        shadow_settings = doc.get("state", {}).get("reported", {}).get("settings", {}) or {}
+        window_text = sched.get("window") or (
+            shadow_settings.get("sleep_mode_time") if shadow_settings.get("sleep_mode") else "")
+    return build_window(window_text, cfg.frame_timezone or sched.get("timezone") or "")
+
+
+def effective_paused_since(paused_at: float, now_ts: float, window: SleepWindow | None) -> float | None:
+    """When the current pause "really" began, ignoring time the frame was scheduled to sleep.
+
+    None means the frame is inside its sleep window right now, so it cannot be judged stuck.
+    """
+    if window is None:
+        return paused_at
+    if window.contains(now_ts):
+        return None
+    woke = window.last_end(now_ts)
+    return max(paused_at, woke) if woke is not None else paused_at
 
 
 def run_monitor(cfg, cozyla, state, alerter, *, shadow_reader: Callable | None = None, now: Callable = time.time,
@@ -54,9 +91,13 @@ def run_monitor(cfg, cozyla, state, alerter, *, shadow_reader: Callable | None =
         alerter.send(A.FRAME_ONLINE, "The frame is back online.")
 
     if online == "online" and show in PAUSED_VALUES:
-        if t - paused_at >= cfg.pause_alert_hours * 3600 and st.get("paused_alerted") != paused_at:
-            alerter.send(A.FRAME_PAUSED, f"The frame's slideshow has been paused for {(t - paused_at) / 3600:.1f}h. "
-                                         "Tap play on the frame.")
+        window, note = resolve_sleep_window(cfg, cozyla, device["deviceUid"], doc)
+        since = effective_paused_since(paused_at, t, window)
+        if since is None:
+            log(f"paused, but the frame is within its sleep window ({note}); not alerting")
+        elif t - since >= cfg.pause_alert_hours * 3600 and st.get("paused_alerted") != paused_at:
+            alerter.send(A.FRAME_PAUSED, f"The frame's slideshow has been paused for {(t - since) / 3600:.1f}h "
+                                         "(time asleep not counted). Tap play on the frame.")
             st["paused_alerted"] = paused_at  # once per pause episode
     elif show not in PAUSED_VALUES:
         st.pop("paused_alerted", None)

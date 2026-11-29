@@ -28,6 +28,9 @@ on the write side and why it is not shipped.
 | `current_show` | `"play"` normally; `"pasue"` (the firmware's own misspelling) after a touch-pause |
 | `metadata.reported.<key>.timestamp` | When that value last changed (epoch seconds) |
 
+While the frame sleeps (its configured nightly window) it reports the same paused value, and it reports `"play"` again
+when it wakes. The monitor discounts the sleep window so this is not mistaken for a stuck slideshow.
+
 Because the shadow records when `current_show` changed, the pause duration is exact and does not depend on how often the
 monitor runs. A missing reply means "unknown", never "offline".
 
